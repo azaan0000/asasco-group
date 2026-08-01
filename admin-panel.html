@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ASASCO Executive — Admin Panel</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css"></script>
+<style>
+  :root{
+    --canvas:#050505; --navy:#0F172A; --navy-2:#111C34;
+    --gold:#D97706; --gold-2:#F2A93A; --crimson:#FF1E27; --steel:#8A97AC; --line:rgba(217,119,6,0.22);
+  }
+  *{box-sizing:border-box}
+  body{
+    background:
+      radial-gradient(1000px 600px at 85% -8%, rgba(255,30,39,0.10), transparent),
+      radial-gradient(1200px 700px at 5% 10%, rgba(217,119,6,0.10), transparent),
+      var(--canvas);
+    color:#E8ECF4; font-family: ui-sans-serif,"Segoe UI",Arial,sans-serif; min-height:100vh;
+  }
+  .font-display{ font-weight:800; letter-spacing:-0.02em; }
+  .eyebrow{ font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing:0.16em; font-size:0.66rem; text-transform:uppercase; color:var(--gold-2); }
+  .eyebrow-crimson{ color:var(--crimson); }
+  .mono{ font-family: ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .hud-tag{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.65rem; letter-spacing:.12em; color:var(--gold-2); }
+  .capsule-nav{ background:rgba(15,23,42,0.55); backdrop-filter: blur(18px) saturate(150%); border:1px solid rgba(255,255,255,0.08); border-radius:999px; }
+  .glass{ background:rgba(15,23,42,0.45); border:1px solid rgba(255,255,255,0.1); backdrop-filter:blur(14px); box-shadow:0 8px 28px rgba(0,0,0,0.45); }
+  .clay{ background:linear-gradient(145deg,#182238,#0a0f1c); border-radius:16px; box-shadow:6px 6px 14px rgba(0,0,0,0.5), -5px -5px 12px rgba(255,255,255,0.035); }
+  .clay-btn{ background:linear-gradient(145deg,var(--gold-2),var(--gold)); color:#170f02; font-weight:800; border-radius:14px; box-shadow:5px 5px 12px rgba(0,0,0,0.4), -3px -3px 8px rgba(255,255,255,0.08); }
+  .clay-btn:hover{ filter:brightness(1.08); }
+  .clay-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+  .clay-btn-ghost{ background:linear-gradient(145deg,#141d33,#0a0f1c); border:1px solid var(--line); color:#E8ECF4; border-radius:14px; }
+  .input{ background:rgba(255,255,255,0.04); border:1px solid var(--line); color:#E8ECF4; border-radius:10px; }
+  .input:focus{ outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(217,119,6,0.15); }
+  .tab-btn{ padding:.5rem 1rem; border-radius:10px; font-size:.8rem; color:var(--steel); }
+  .tab-btn.active{ background:rgba(217,119,6,0.15); color:var(--gold-2); border:1px solid var(--line); }
+  table{ width:100%; border-collapse:collapse; font-size:.85rem; }
+  th{ text-align:left; color:var(--gold-2); font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; padding:.5rem .75rem; border-bottom:1px solid rgba(255,255,255,0.08); }
+  td{ padding:.6rem .75rem; border-bottom:1px solid rgba(255,255,255,0.04); vertical-align:top; }
+  ::placeholder{ color:#7C8AA0; }
+  .stat-card{ background:linear-gradient(180deg, rgba(217,119,6,0.1), rgba(255,255,255,0.02)); border:1px solid rgba(217,119,6,0.25); border-radius:16px; }
+</style>
+</head>
+<body>
+
+<!-- AUTH GATE -->
+<section id="authGate" class="max-w-md mx-auto mt-24 px-6">
+  <div class="glass rounded-2xl p-8">
+    <div class="eyebrow mb-2">RESTRICTED — ASASCO STAFF ONLY</div>
+    <div class="font-display text-2xl mb-6">Executive Admin Panel</div>
+
+    <div class="flex gap-2 mb-6">
+      <button id="tabSignIn" class="tab-btn active" onclick="switchAuthTab('signin')">Sign in</button>
+      <button id="tabSignUp" class="tab-btn" onclick="switchAuthTab('signup')">Create staff account</button>
+    </div>
+
+    <input id="authEmail" type="email" class="input w-full px-4 py-3 mb-3" placeholder="you@asascogroup.com" />
+    <input id="authPassword" type="password" class="input w-full px-4 py-3 mb-4" placeholder="Password" />
+    <button id="authSubmit" class="clay-btn w-full py-3 text-sm" onclick="handleAuth()">Sign in</button>
+    <div id="authStatus" class="text-xs mt-3" style="color:var(--steel)"></div>
+    <div class="text-xs mt-4" style="color:var(--steel)">
+      Account creation is limited to @asascogroup.com / @asasco.co emails. This is a client-side safeguard only —
+      for production, also disable public sign-ups in the Supabase Auth dashboard and gate by an admin allow-list.
+    </div>
+    <a href="index.html" class="hud-tag block mt-4">← Back to ASASCO Group</a>
+  </div>
+</section>
+
+<!-- ADMIN APP -->
+<div id="adminApp" class="hidden">
+  <header class="sticky top-4 z-40 px-4">
+    <div class="max-w-7xl mx-auto capsule-nav px-3 py-2 flex items-center justify-between">
+      <div class="pl-2">
+        <div class="font-display text-sm">ASASCO Executive</div>
+        <div class="hud-tag" id="adminEmailBadge">—</div>
+      </div>
+      <button class="clay-btn-ghost px-4 py-2 rounded-xl text-xs mr-1" onclick="signOut()">Sign out</button>
+    </div>
+  </header>
+
+  <div class="max-w-7xl mx-auto px-6 pt-6">
+    <div class="flex flex-wrap gap-2 mb-6">
+      <button class="tab-btn active" data-tab="overview" onclick="switchTab('overview')">Overview</button>
+      <button class="tab-btn" data-tab="crm" onclick="switchTab('crm')">CRM / Leads</button>
+      <button class="tab-btn" data-tab="pricing" onclick="switchTab('pricing')">Material Rates</button>
+      <button class="tab-btn" data-tab="sites" onclick="switchTab('sites')">Live Sites</button>
+      <button class="tab-btn" data-tab="projects" onclick="switchTab('projects')">Client Projects</button>
+      <button class="tab-btn" data-tab="blueprints" onclick="switchTab('blueprints')">Blueprints</button>
+      <button class="tab-btn" data-tab="tenders" onclick="switchTab('tenders')">Tenders</button>
+      <button class="tab-btn" data-tab="vendors" onclick="switchTab('vendors')">Vendors</button>
+      <button class="tab-btn" data-tab="content" onclick="switchTab('content')">Website Content</button>
+    </div>
+
+    <!-- OVERVIEW -->
+    <section id="tab-overview" class="pb-16">
+      <div class="grid md:grid-cols-4 gap-4 mb-8">
+        <div class="stat-card p-5"><div class="eyebrow mb-1">TOTAL LEADS</div><div class="font-display text-2xl mono" id="statLeads">0</div></div>
+        <div class="stat-card p-5"><div class="eyebrow mb-1">PIPELINE VALUE (SAR)</div><div class="font-display text-2xl mono" id="statPipeline">0</div></div>
+        <div class="stat-card p-5"><div class="eyebrow mb-1">ACTIVE PROJECTS</div><div class="font-display text-2xl mono" id="statProjects">0</div></div>
+        <div class="stat-card p-5"><div class="eyebrow mb-1">REGISTERED VENDORS</div><div class="font-display text-2xl mono" id="statVendors">0</div></div>
+      </div>
+      <div class="glass rounded-2xl p-6">
+        <div class="eyebrow mb-3">LEADS BY STAGE</div>
+        <div id="stageBreakdown" class="grid md:grid-cols-5 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- CRM -->
+    <section id="tab-crm" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="flex items-center justify-between mb-4">
+          <div class="eyebrow">LEAD &amp; CRM CONTROL</div>
+          <button class="clay-btn-ghost px-3 py-1.5 rounded-lg text-xs" onclick="loadLeads()">Refresh</button>
+        </div>
+        <table id="leadsTable"><thead><tr><th>Name</th><th>Phone</th><th>Region</th><th>Division</th><th>Estimate</th><th>Stage</th><th>Received</th></tr></thead><tbody></tbody></table>
+        <div id="leadsEmpty" class="text-sm mt-4" style="color:var(--steel)">No leads yet — they'll appear here the moment someone submits the public estimator.</div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section id="tab-pricing" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 mb-6">
+        <div class="eyebrow mb-4">ADD / UPDATE MATERIAL RATE</div>
+        <div class="grid md:grid-cols-4 gap-3">
+          <input id="rateMaterial" class="input px-3 py-2" placeholder="Material (e.g. Steel)" />
+          <input id="rateUnit" class="input px-3 py-2" placeholder="Unit (e.g. ton, sqm, m)" />
+          <input id="rateValue" type="number" class="input px-3 py-2" placeholder="Rate in SAR" />
+          <button class="clay-btn py-2 text-sm" onclick="upsertRate()">Save rate</button>
+        </div>
+        <div id="rateStatus" class="text-xs mt-2" style="color:var(--steel)"></div>
+      </div>
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="eyebrow mb-4">PUBLISHED RATES (LIVE ON PUBLIC ESTIMATOR)</div>
+        <table id="ratesTable"><thead><tr><th>Material</th><th>Unit</th><th>Rate (SAR)</th><th>Updated</th><th></th></tr></thead><tbody></tbody></table>
+        <div id="ratesEmpty" class="text-sm mt-4" style="color:var(--steel)">No rates published yet.</div>
+      </div>
+    </section>
+
+    <!-- SITES -->
+    <section id="tab-sites" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 mb-6">
+        <div class="eyebrow mb-4">PUBLISH A LIVE SITE</div>
+        <div class="grid md:grid-cols-3 gap-3">
+          <input id="siteName" class="input px-3 py-2" placeholder="Site name" />
+          <input id="siteCity" class="input px-3 py-2" placeholder="City" />
+          <input id="siteStatus" class="input px-3 py-2" placeholder="Status (e.g. In Progress)" />
+          <input id="siteLat" type="number" step="0.0001" class="input px-3 py-2" placeholder="Latitude" />
+          <input id="siteLng" type="number" step="0.0001" class="input px-3 py-2" placeholder="Longitude" />
+          <input id="siteMilestone" class="input px-3 py-2" placeholder="Milestone note" />
+        </div>
+        <button class="clay-btn py-2 px-6 text-sm mt-3" onclick="addSite()">Publish site</button>
+        <div id="siteStatusMsg" class="text-xs mt-2" style="color:var(--steel)"></div>
+      </div>
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="eyebrow mb-4">LIVE ON PUBLIC MAP</div>
+        <table id="sitesTable"><thead><tr><th>Name</th><th>City</th><th>Status</th><th>Milestone</th><th></th></tr></thead><tbody></tbody></table>
+        <div id="sitesEmpty" class="text-sm mt-4" style="color:var(--steel)">No sites published yet.</div>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section id="tab-projects" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 mb-6">
+        <div class="eyebrow mb-4">CREATE CLIENT PROJECT (GRANTS CLIENT PORTAL ACCESS)</div>
+        <div class="grid md:grid-cols-3 gap-3">
+          <input id="projClientName" class="input px-3 py-2" placeholder="Client company name" />
+          <input id="projClientPhone" class="input px-3 py-2" placeholder="Client phone (portal login)" />
+          <input id="projName" class="input px-3 py-2" placeholder="Project name" />
+          <input id="projDivision" class="input px-3 py-2" placeholder="Division" />
+          <select id="projStage" class="input px-3 py-2">
+            <option>Design</option><option>Fabrication</option><option>Installation</option><option>Handover</option><option>Complete</option>
+          </select>
+          <input id="projProgress" type="number" min="0" max="100" class="input px-3 py-2" placeholder="Progress %" />
+          <input id="projNextAction" class="input px-3 py-2 md:col-span-2" placeholder="Next action for client" />
+        </div>
+        <button class="clay-btn py-2 px-6 text-sm mt-3" onclick="addProject()">Create project</button>
+        <div id="projStatusMsg" class="text-xs mt-2" style="color:var(--steel)"></div>
+      </div>
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="eyebrow mb-4">CLIENT PROJECTS</div>
+        <table id="projectsTable"><thead><tr><th>Client</th><th>Project</th><th>Stage</th><th>Progress</th><th>Phone (login)</th></tr></thead><tbody></tbody></table>
+        <div id="projectsEmpty" class="text-sm mt-4" style="color:var(--steel)">No client projects created yet.</div>
+      </div>
+    </section>
+
+    <!-- BLUEPRINTS -->
+    <section id="tab-blueprints" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 mb-6">
+        <div class="eyebrow mb-4">UPLOAD SHOP DRAWING</div>
+        <div class="grid md:grid-cols-3 gap-3">
+          <input id="bpProject" class="input px-3 py-2" placeholder="Project name (must match client project)" />
+          <input id="bpDivision" class="input px-3 py-2" placeholder="Division" />
+          <input id="bpVersion" class="input px-3 py-2" placeholder="Version (e.g. V1)" />
+        </div>
+        <input id="bpFile" type="file" class="mt-3 text-sm" />
+        <button class="clay-btn py-2 px-6 text-sm mt-3" onclick="uploadBlueprint()">Upload &amp; publish</button>
+        <div id="bpStatusMsg" class="text-xs mt-2" style="color:var(--steel)"></div>
+      </div>
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="eyebrow mb-4">ALL BLUEPRINTS</div>
+        <table id="blueprintsTable"><thead><tr><th>Project</th><th>Version</th><th>Status</th><th>File</th></tr></thead><tbody></tbody></table>
+        <div id="blueprintsEmpty" class="text-sm mt-4" style="color:var(--steel)">No blueprints uploaded yet.</div>
+      </div>
+    </section>
+
+    <!-- TENDERS -->
+    <section id="tab-tenders" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 mb-6">
+        <div class="eyebrow mb-4">POST A TENDER FOR VENDOR BIDDING</div>
+        <div class="grid md:grid-cols-3 gap-3">
+          <input id="tTitle" class="input px-3 py-2" placeholder="Tender title" />
+          <input id="tDivision" class="input px-3 py-2" placeholder="Division" />
+          <input id="tDeadline" type="date" class="input px-3 py-2" />
+        </div>
+        <textarea id="tDesc" class="input w-full px-3 py-2 mt-3" placeholder="Scope of work"></textarea>
+        <button class="clay-btn py-2 px-6 text-sm mt-3" onclick="addTender()">Post tender</button>
+        <div id="tenderStatusMsg" class="text-xs mt-2" style="color:var(--steel)"></div>
+      </div>
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="eyebrow mb-4">OPEN TENDERS &amp; BIDS RECEIVED</div>
+        <table id="tendersTable"><thead><tr><th>Title</th><th>Division</th><th>Deadline</th><th>Status</th><th>Bids</th></tr></thead><tbody></tbody></table>
+        <div id="tendersEmpty" class="text-sm mt-4" style="color:var(--steel)">No tenders posted yet.</div>
+      </div>
+    </section>
+
+    <!-- VENDORS -->
+    <section id="tab-vendors" class="hidden pb-16">
+      <div class="glass rounded-2xl p-6 overflow-x-auto">
+        <div class="eyebrow mb-4">VENDOR / SUB-CONTRACTOR ACCESS</div>
+        <table id="vendorsTable"><thead><tr><th>Company</th><th>Contact</th><th>Category</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+        <div id="vendorsEmpty" class="text-sm mt-4" style="color:var(--steel)">No vendors have registered yet.</div>
+      </div>
+    </section>
+
+    <!-- WEBSITE CONTENT -->
+    <section id="tab-content" class="hidden pb-16 space-y-10">
+
+      <div>
+        <div class="eyebrow mb-3">PORTFOLIO / CASE STUDIES (public site "Portfolio" section)</div>
+        <div class="glass rounded-2xl p-6 mb-4">
+          <div class="grid md:grid-cols-4 gap-3">
+            <input id="pfTitle" class="input px-3 py-2" placeholder="Project title" />
+            <input id="pfDivision" class="input px-3 py-2" placeholder="Division" />
+            <input id="pfLocation" class="input px-3 py-2" placeholder="Location" />
+            <button class="clay-btn py-2 text-sm" onclick="addPortfolio()">Publish</button>
+          </div>
+          <textarea id="pfNote" class="input w-full px-3 py-2 mt-3" placeholder="Short description"></textarea>
+          <div id="pfStatus" class="text-xs mt-2" style="color:var(--steel)"></div>
+        </div>
+        <div class="glass rounded-2xl p-6 overflow-x-auto">
+          <table id="portfolioTable"><thead><tr><th>Title</th><th>Division</th><th>Location</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div>
+        <div class="eyebrow mb-3">ARTICLES / INSIGHTS (public site "Insights" section)</div>
+        <div class="glass rounded-2xl p-6 mb-4">
+          <input id="artTitle" class="input w-full px-3 py-2" placeholder="Article title" />
+          <textarea id="artExcerpt" class="input w-full px-3 py-2 mt-3" placeholder="Excerpt / short article body"></textarea>
+          <button class="clay-btn py-2 px-6 text-sm mt-3" onclick="addArticle()">Publish</button>
+          <div id="artStatus" class="text-xs mt-2" style="color:var(--steel)"></div>
+        </div>
+        <div class="glass rounded-2xl p-6 overflow-x-auto">
+          <table id="articlesTable"><thead><tr><th>Title</th><th>Excerpt</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div>
+        <div class="eyebrow mb-3">TESTIMONIALS (public site "Client Feedback" section)</div>
+        <div class="glass rounded-2xl p-6 mb-4">
+          <div class="grid md:grid-cols-2 gap-3">
+            <input id="tsName" class="input px-3 py-2" placeholder="Client name" />
+            <input id="tsRole" class="input px-3 py-2" placeholder="Role (e.g. Project owner)" />
+          </div>
+          <textarea id="tsQuote" class="input w-full px-3 py-2 mt-3" placeholder="Testimonial quote"></textarea>
+          <button class="clay-btn py-2 px-6 text-sm mt-3" onclick="addTestimonial()">Publish</button>
+          <div id="tsStatus" class="text-xs mt-2" style="color:var(--steel)"></div>
+        </div>
+        <div class="glass rounded-2xl p-6 overflow-x-auto">
+          <table id="testimonialsTable"><thead><tr><th>Client</th><th>Quote</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+    </section>
+  </div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://haxiupzpjoilvcjtdldc.supabase.co";
+const ANON_KEY = "sb_publishable_z3qY7CeNvNVS3qgtTmT4gA_dHCc2x5J";
+const ALLOWED_DOMAINS = ["asascogroup.com","asasco.co"];
+let session = null;
+let authMode = "signin";
+
+function switchAuthTab(mode){
+  authMode = mode;
+  document.getElementById("tabSignIn").classList.toggle("active", mode==="signin");
+  document.getElementById("tabSignUp").classList.toggle("active", mode==="signup");
+  document.getElementById("authSubmit").textContent = mode==="signin" ? "Sign in" : "Create account";
+}
+
+function authHeaders(json=true){
+  const h = { apikey: ANON_KEY, Authorization: `Bearer ${session ? session.access_token : ANON_KEY}` };
+  if(json) h["Content-Type"] = "application/json";
+  return h;
+}
+
+async function handleAuth(){
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const status = document.getElementById("authStatus");
+  const domain = email.split("@")[1];
+
+  if(authMode === "signup" && (!domain || !ALLOWED_DOMAINS.includes(domain.toLowerCase()))){
+    status.style.color = "#F2A93A";
+    status.textContent = "Staff accounts must use an @asascogroup.com or @asasco.co email address.";
+    return;
+  }
+
+  status.style.color = "var(--steel)";
+  status.textContent = authMode==="signin" ? "Signing in…" : "Creating account…";
+
+  try{
+    const endpoint = authMode==="signin" ? "token?grant_type=password" : "signup";
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/${endpoint}`, {
+      method:"POST",
+      headers:{ apikey: ANON_KEY, "Content-Type":"application/json" },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.msg || data.error_description || "Authentication failed.");
+
+    if(authMode==="signup"){
+      status.style.color = "var(--gold-2)";
+      status.textContent = data.access_token
+        ? "Account created — signing you in…"
+        : "Account created. Check your email to confirm, then sign in.";
+      if(!data.access_token){ return; }
+    }
+
+    session = data.session || data;
+    if(!session.access_token) throw new Error("No session returned.");
+    enterAdmin(email);
+  }catch(e){
+    status.style.color = "#F2A93A";
+    status.textContent = e.message;
+  }
+}
+
+function enterAdmin(email){
+  document.getElementById("authGate").classList.add("hidden");
+  document.getElementById("adminApp").classList.remove("hidden");
+  document.getElementById("adminEmailBadge").textContent = email.toUpperCase();
+  loadOverview(); loadLeads(); loadRates(); loadSites(); loadProjects(); loadBlueprints(); loadTenders(); loadVendors();
+  loadPortfolio(); loadArticlesAdmin(); loadTestimonialsAdmin();
+}
+
+function signOut(){
+  session = null;
+  document.getElementById("adminApp").classList.add("hidden");
+  document.getElementById("authGate").classList.remove("hidden");
+  document.getElementById("authStatus").textContent = "";
+}
+
+function switchTab(name){
+  document.querySelectorAll(".tab-btn[data-tab]").forEach(b=> b.classList.toggle("active", b.dataset.tab===name));
+  ["overview","crm","pricing","sites","projects","blueprints","tenders","vendors","content"].forEach(t=>{
+    document.getElementById(`tab-${t}`).classList.toggle("hidden", t!==name);
+  });
+}
+
+async function api(path, opts={}){
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { ...opts, headers: { ...authHeaders(), ...(opts.headers||{}) } });
+  if(!res.ok) throw new Error(await res.text());
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+/* ---------- OVERVIEW ---------- */
+async function loadOverview(){
+  try{
+    const [leads, projects, vendors] = await Promise.all([
+      api("leads?select=estimate_sar,stage"),
+      api("projects?select=id"),
+      api("vendors?select=id")
+    ]);
+    document.getElementById("statLeads").textContent = leads.length;
+    document.getElementById("statPipeline").textContent = leads.reduce((s,l)=> s+(Number(l.estimate_sar)||0), 0).toLocaleString();
+    document.getElementById("statProjects").textContent = projects.length;
+    document.getElementById("statVendors").textContent = vendors.length;
+
+    const stages = ["New","Contacted","Quoted","Contracted","Lost"];
+    document.getElementById("stageBreakdown").innerHTML = stages.map(s=>{
+      const count = leads.filter(l=>l.stage===s).length;
+      return `<div class="clay p-4 text-center"><div class="eyebrow mb-1">${s}</div><div class="font-display text-xl mono">${count}</div></div>`;
+    }).join("");
+  }catch(e){ console.error(e); }
+}
+
+/* ---------- CRM ---------- */
+async function loadLeads(){
+  const rows = await api("leads?select=*&order=created_at.desc");
+  const tbody = document.querySelector("#leadsTable tbody");
+  document.getElementById("leadsEmpty").classList.toggle("hidden", rows.length>0);
+  tbody.innerHTML = rows.map(l=>`
+    <tr>
+      <td>${l.full_name}</td>
+      <td class="mono">${l.phone}</td>
+      <td>${l.region}</td>
+      <td>${l.division}</td>
+      <td class="mono">SAR ${Number(l.estimate_sar||0).toLocaleString()}</td>
+      <td>
+        <select class="input px-2 py-1 text-xs" onchange="updateLeadStage('${l.id}', this.value)">
+          ${["New","Contacted","Quoted","Contracted","Lost"].map(s=>`<option ${s===l.stage?'selected':''}>${s}</option>`).join("")}
+        </select>
+      </td>
+      <td class="mono text-xs">${new Date(l.created_at).toLocaleDateString()}</td>
+    </tr>`).join("");
+  loadOverview();
+}
+async function updateLeadStage(id, stage){
+  await api(`leads?id=eq.${id}`, { method:"PATCH", headers:{Prefer:"return=minimal"}, body: JSON.stringify({stage}) });
+  loadOverview();
+}
+
+/* ---------- PRICING ---------- */
+async function loadRates(){
+  const rows = await api("material_rates?select=*&order=material.asc");
+  document.getElementById("ratesEmpty").classList.toggle("hidden", rows.length>0);
+  document.querySelector("#ratesTable tbody").innerHTML = rows.map(r=>`
+    <tr>
+      <td>${r.material}</td><td>${r.unit}</td><td class="mono">${Number(r.rate_sar).toLocaleString()}</td>
+      <td class="mono text-xs">${new Date(r.updated_at).toLocaleDateString()}</td>
+      <td><button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs" onclick="deleteRate('${r.id}')">Remove</button></td>
+    </tr>`).join("");
+}
+async function upsertRate(){
+  const material = document.getElementById("rateMaterial").value.trim();
+  const unit = document.getElementById("rateUnit").value.trim();
+  const rate_sar = Number(document.getElementById("rateValue").value);
+  const status = document.getElementById("rateStatus");
+  if(!material || !unit || !rate_sar){ status.textContent = "Fill material, unit and rate."; status.style.color="#F2A93A"; return; }
+  status.textContent = "Saving…"; status.style.color="var(--steel)";
+  try{
+    await api(`material_rates?on_conflict=material`, {
+      method:"POST",
+      headers:{ Prefer:"resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ material, unit, rate_sar, updated_at: new Date().toISOString() })
+    });
+    document.getElementById("rateMaterial").value=""; document.getElementById("rateUnit").value=""; document.getElementById("rateValue").value="";
+    status.textContent = "Published to the live estimator."; status.style.color="var(--gold-2)";
+    loadRates();
+  }catch(e){ status.textContent = "Failed to save rate."; status.style.color="#F2A93A"; }
+}
+async function deleteRate(id){
+  await api(`material_rates?id=eq.${id}`, { method:"DELETE", headers:{Prefer:"return=minimal"} });
+  loadRates();
+}
+
+/* ---------- SITES ---------- */
+async function loadSites(){
+  const rows = await api("sites?select=*&order=created_at.desc");
+  document.getElementById("sitesEmpty").classList.toggle("hidden", rows.length>0);
+  document.querySelector("#sitesTable tbody").innerHTML = rows.map(s=>`
+    <tr><td>${s.name}</td><td>${s.city}</td><td>${s.status}</td><td>${s.milestone||""}</td>
+    <td><button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs" onclick="deleteSite('${s.id}')">Remove</button></td></tr>`).join("");
+}
+async function addSite(){
+  const payload = {
+    name: document.getElementById("siteName").value.trim(),
+    city: document.getElementById("siteCity").value.trim(),
+    status: document.getElementById("siteStatus").value.trim() || "In Progress",
+    lat: Number(document.getElementById("siteLat").value),
+    lng: Number(document.getElementById("siteLng").value),
+    milestone: document.getElementById("siteMilestone").value.trim()
+  };
+  const status = document.getElementById("siteStatusMsg");
+  if(!payload.name || !payload.city || !payload.lat || !payload.lng){ status.textContent="Name, city, latitude and longitude are required."; status.style.color="#F2A93A"; return; }
+  try{
+    await api("sites", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify(payload) });
+    status.textContent = "Published — now live on the public site map."; status.style.color="var(--gold-2)";
+    ["siteName","siteCity","siteStatus","siteLat","siteLng","siteMilestone"].forEach(id=>document.getElementById(id).value="");
+    loadSites();
+  }catch(e){ status.textContent="Failed to publish site."; status.style.color="#F2A93A"; }
+}
+async function deleteSite(id){ await api(`sites?id=eq.${id}`, { method:"DELETE", headers:{Prefer:"return=minimal"} }); loadSites(); }
+
+/* ---------- PROJECTS ---------- */
+async function loadProjects(){
+  const rows = await api("projects?select=*&order=created_at.desc");
+  document.getElementById("projectsEmpty").classList.toggle("hidden", rows.length>0);
+  document.querySelector("#projectsTable tbody").innerHTML = rows.map(p=>`
+    <tr><td>${p.client_name}</td><td>${p.project_name}</td><td>${p.stage}</td><td class="mono">${p.progress_pct}%</td><td class="mono">${p.client_phone}</td></tr>`).join("");
+  loadOverview();
+}
+async function addProject(){
+  const payload = {
+    client_name: document.getElementById("projClientName").value.trim(),
+    client_phone: document.getElementById("projClientPhone").value.trim(),
+    project_name: document.getElementById("projName").value.trim(),
+    division: document.getElementById("projDivision").value.trim(),
+    stage: document.getElementById("projStage").value,
+    progress_pct: Number(document.getElementById("projProgress").value) || 0,
+    next_action: document.getElementById("projNextAction").value.trim()
+  };
+  const status = document.getElementById("projStatusMsg");
+  if(!payload.client_name || !payload.client_phone || !payload.project_name){ status.textContent="Client name, phone and project name are required."; status.style.color="#F2A93A"; return; }
+  try{
+    await api("projects", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify(payload) });
+    status.textContent = "Project created — client can now sign in to the portal with this phone number."; status.style.color="var(--gold-2)";
+    ["projClientName","projClientPhone","projName","projDivision","projProgress","projNextAction"].forEach(id=>document.getElementById(id).value="");
+    loadProjects();
+  }catch(e){ status.textContent="Failed to create project."; status.style.color="#F2A93A"; }
+}
+
+/* ---------- BLUEPRINTS (real file upload to Supabase Storage) ---------- */
+async function loadBlueprints(){
+  const rows = await api("blueprints?select=*&order=uploaded_at.desc");
+  document.getElementById("blueprintsEmpty").classList.toggle("hidden", rows.length>0);
+  document.querySelector("#blueprintsTable tbody").innerHTML = rows.map(b=>`
+    <tr><td>${b.project_name}</td><td>${b.version}</td><td>${b.approval_status}</td>
+    <td>${b.file_url ? `<a href="${b.file_url}" target="_blank" class="underline" style="color:var(--gold-2)">Open file</a>` : "—"}</td></tr>`).join("");
+}
+async function uploadBlueprint(){
+  const project_name = document.getElementById("bpProject").value.trim();
+  const division = document.getElementById("bpDivision").value.trim();
+  const version = document.getElementById("bpVersion").value.trim() || "V1";
+  const fileInput = document.getElementById("bpFile");
+  const status = document.getElementById("bpStatusMsg");
+  if(!project_name || !division || !fileInput.files.length){ status.textContent="Project name, division and a file are required."; status.style.color="#F2A93A"; return; }
+
+  status.textContent = "Uploading…"; status.style.color="var(--steel)";
+  try{
+    const file = fileInput.files[0];
+    const path = `${Date.now()}_${file.name.replace(/\s+/g,"_")}`;
+    const uploadRes = await fetch(`${SUPABASE_URL}/storage/v1/object/blueprints/${path}`, {
+      method:"POST",
+      headers:{ apikey: ANON_KEY, Authorization:`Bearer ${session.access_token}`, "Content-Type": file.type || "application/octet-stream" },
+      body: file
+    });
+    if(!uploadRes.ok) throw new Error(await uploadRes.text());
+    const file_url = `${SUPABASE_URL}/storage/v1/object/public/blueprints/${path}`;
+
+    await api("blueprints", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify({ project_name, division, version, file_url, approval_status:"Pending" }) });
+    status.textContent = "Uploaded and published for client sign-off."; status.style.color="var(--gold-2)";
+    ["bpProject","bpDivision","bpVersion"].forEach(id=>document.getElementById(id).value="");
+    fileInput.value = "";
+    loadBlueprints();
+  }catch(e){ status.textContent = "Upload failed: " + e.message; status.style.color="#F2A93A"; }
+}
+
+/* ---------- TENDERS ---------- */
+async function loadTenders(){
+  const rows = await api("tenders?select=*&order=created_at.desc");
+  document.getElementById("tendersEmpty").classList.toggle("hidden", rows.length>0);
+  const withBids = await Promise.all(rows.map(async t=>{
+    const bids = await api(`bids?tender_id=eq.${t.id}&select=id`);
+    return { ...t, bidCount: bids.length };
+  }));
+  document.querySelector("#tendersTable tbody").innerHTML = withBids.map(t=>`
+    <tr><td>${t.title}</td><td>${t.division}</td><td class="mono">${t.deadline||"—"}</td><td>${t.status}</td><td class="mono">${t.bidCount}</td></tr>`).join("");
+}
+async function addTender(){
+  const payload = {
+    title: document.getElementById("tTitle").value.trim(),
+    division: document.getElementById("tDivision").value.trim(),
+    deadline: document.getElementById("tDeadline").value || null,
+    description: document.getElementById("tDesc").value.trim(),
+    status: "Open"
+  };
+  const status = document.getElementById("tenderStatusMsg");
+  if(!payload.title || !payload.division){ status.textContent="Title and division are required."; status.style.color="#F2A93A"; return; }
+  try{
+    await api("tenders", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify(payload) });
+    status.textContent = "Tender posted — visible to vendors on the bidding portal."; status.style.color="var(--gold-2)";
+    ["tTitle","tDivision","tDeadline","tDesc"].forEach(id=>document.getElementById(id).value="");
+    loadTenders();
+  }catch(e){ status.textContent="Failed to post tender."; status.style.color="#F2A93A"; }
+}
+
+/* ---------- VENDORS ---------- */
+async function loadVendors(){
+  const rows = await api("vendors?select=*&order=created_at.desc");
+  document.getElementById("vendorsEmpty").classList.toggle("hidden", rows.length>0);
+  document.querySelector("#vendorsTable tbody").innerHTML = rows.map(v=>`
+    <tr><td>${v.company_name}</td><td>${v.contact_name||""} ${v.email?`· ${v.email}`:""}</td><td>${v.category||""}</td><td>${v.status}</td>
+    <td>
+      <button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs mr-1" onclick="setVendorStatus('${v.id}','Approved')">Approve</button>
+      <button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs" onclick="setVendorStatus('${v.id}','Suspended')">Suspend</button>
+    </td></tr>`).join("");
+}
+async function setVendorStatus(id, status){
+  await api(`vendors?id=eq.${id}`, { method:"PATCH", headers:{Prefer:"return=minimal"}, body: JSON.stringify({status}) });
+  loadVendors(); loadOverview();
+}
+
+/* ---------- WEBSITE CONTENT: PORTFOLIO ---------- */
+async function loadPortfolio(){
+  const rows = await api("portfolio_projects?select=*&order=created_at.desc");
+  document.querySelector("#portfolioTable tbody").innerHTML = rows.map(p=>`
+    <tr><td>${p.title}</td><td>${p.division}</td><td>${p.location||""}</td>
+    <td><button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs" onclick="deletePortfolio('${p.id}')">Remove</button></td></tr>`).join("")
+    || `<tr><td colspan="4" style="color:var(--steel)">Nothing published yet.</td></tr>`;
+}
+async function addPortfolio(){
+  const payload = {
+    title: document.getElementById("pfTitle").value.trim(),
+    division: document.getElementById("pfDivision").value.trim(),
+    location: document.getElementById("pfLocation").value.trim(),
+    note: document.getElementById("pfNote").value.trim()
+  };
+  const status = document.getElementById("pfStatus");
+  if(!payload.title || !payload.division){ status.textContent="Title and division are required."; status.style.color="#F2A93A"; return; }
+  try{
+    await api("portfolio_projects", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify(payload) });
+    status.textContent = "Published to the public Portfolio section."; status.style.color="var(--gold-2)";
+    ["pfTitle","pfDivision","pfLocation","pfNote"].forEach(id=>document.getElementById(id).value="");
+    loadPortfolio();
+  }catch(e){ status.textContent="Failed to publish."; status.style.color="#F2A93A"; }
+}
+async function deletePortfolio(id){ await api(`portfolio_projects?id=eq.${id}`, { method:"DELETE", headers:{Prefer:"return=minimal"} }); loadPortfolio(); }
+
+/* ---------- WEBSITE CONTENT: ARTICLES ---------- */
+async function loadArticlesAdmin(){
+  const rows = await api("articles?select=*&order=created_at.desc");
+  document.querySelector("#articlesTable tbody").innerHTML = rows.map(a=>`
+    <tr><td>${a.title}</td><td class="text-xs" style="color:var(--steel)">${a.excerpt.slice(0,90)}${a.excerpt.length>90?'…':''}</td>
+    <td><button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs" onclick="deleteArticle('${a.id}')">Remove</button></td></tr>`).join("")
+    || `<tr><td colspan="3" style="color:var(--steel)">Nothing published yet.</td></tr>`;
+}
+async function addArticle(){
+  const payload = { title: document.getElementById("artTitle").value.trim(), excerpt: document.getElementById("artExcerpt").value.trim() };
+  const status = document.getElementById("artStatus");
+  if(!payload.title || !payload.excerpt){ status.textContent="Title and excerpt are required."; status.style.color="#F2A93A"; return; }
+  try{
+    await api("articles", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify(payload) });
+    status.textContent = "Published to the public Insights section."; status.style.color="var(--gold-2)";
+    ["artTitle","artExcerpt"].forEach(id=>document.getElementById(id).value="");
+    loadArticlesAdmin();
+  }catch(e){ status.textContent="Failed to publish."; status.style.color="#F2A93A"; }
+}
+async function deleteArticle(id){ await api(`articles?id=eq.${id}`, { method:"DELETE", headers:{Prefer:"return=minimal"} }); loadArticlesAdmin(); }
+
+/* ---------- WEBSITE CONTENT: TESTIMONIALS ---------- */
+async function loadTestimonialsAdmin(){
+  const rows = await api("testimonials?select=*&order=created_at.desc");
+  document.querySelector("#testimonialsTable tbody").innerHTML = rows.map(t=>`
+    <tr><td>${t.client_name}${t.role?` — ${t.role}`:""}</td><td class="text-xs" style="color:var(--steel)">${t.quote.slice(0,90)}${t.quote.length>90?'…':''}</td>
+    <td><button class="clay-btn-ghost px-3 py-1 rounded-lg text-xs" onclick="deleteTestimonial('${t.id}')">Remove</button></td></tr>`).join("")
+    || `<tr><td colspan="3" style="color:var(--steel)">Nothing published yet.</td></tr>`;
+}
+async function addTestimonial(){
+  const payload = {
+    client_name: document.getElementById("tsName").value.trim(),
+    role: document.getElementById("tsRole").value.trim(),
+    quote: document.getElementById("tsQuote").value.trim()
+  };
+  const status = document.getElementById("tsStatus");
+  if(!payload.client_name || !payload.quote){ status.textContent="Client name and quote are required."; status.style.color="#F2A93A"; return; }
+  try{
+    await api("testimonials", { method:"POST", headers:{Prefer:"return=minimal"}, body: JSON.stringify(payload) });
+    status.textContent = "Published to the public Client Feedback section."; status.style.color="var(--gold-2)";
+    ["tsName","tsRole","tsQuote"].forEach(id=>document.getElementById(id).value="");
+    loadTestimonialsAdmin();
+  }catch(e){ status.textContent="Failed to publish."; status.style.color="#F2A93A"; }
+}
+async function deleteTestimonial(id){ await api(`testimonials?id=eq.${id}`, { method:"DELETE", headers:{Prefer:"return=minimal"} }); loadTestimonialsAdmin(); }
+</script>
+</body>
+</html>
